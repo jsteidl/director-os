@@ -15,6 +15,7 @@ class ScratchPadScreen(ModalScreen):
     BINDINGS = [
         Binding("e", "edit", "Edit"),
         Binding("ctrl+s", "save", "Save"),
+        Binding("ctrl+e", "export", "Export", show=False),
         Binding("j", "cursor_down", "Next", show=False),
         Binding("k", "cursor_up", "Prev", show=False),
         Binding("space", "toggle_check", "Toggle", show=False),
@@ -85,7 +86,7 @@ class ScratchPadScreen(ModalScreen):
             Label("", id="scratch-title"),
             ScrollableContainer(Markdown("", id="scratch-md"), id="scratch-view"),
             TextArea(content, id="scratch-area"),
-            Label("[dim]scratch.md · j/k select · space toggle · p promote · e edit[/dim]", id="scratch-hint"),
+            Label("[dim]scratch.md · j/k select · space toggle · p promote · e edit · ctrl+e export[/dim]", id="scratch-hint"),
             id="scratch-outer",
         )
 
@@ -170,6 +171,36 @@ class ScratchPadScreen(ModalScreen):
                 self._render_md()
                 self.app.notify(f"Task added: {task}")
         self.app.push_screen(AddTaskScreen(title=item_text), on_add)
+
+    def action_export(self):
+        from parser._core import get_notes_path
+        notes_path = get_notes_path()
+        if not notes_path:
+            self.app.notify("notes_path not set in config.toml", severity="error")
+            return
+        text = self.query_one("#scratch-area", TextArea).text.strip()
+        if not text:
+            self.app.notify("Scratch pad is empty", severity="warning")
+            return
+        from screens.confirm import ConfirmScreen
+        self.app.push_screen(
+            ConfirmScreen("Export scratch pad and clear?"),
+            lambda confirmed: self._do_export(text, notes_path) if confirmed else None
+        )
+
+    def _do_export(self, text, notes_path):
+        from datetime import datetime
+        from parser import save_scratch
+        export_file = notes_path / "scratch-exports.md"
+        header = datetime.now().strftime("## %Y-%m-%d %H:%M")
+        entry = f"{header}\n\n{text}\n\n"
+        with open(export_file, "a", encoding="utf-8") as f:
+            f.write(entry)
+        area = self.query_one("#scratch-area", TextArea)
+        area.load_text("")
+        save_scratch("")
+        self._render_md()
+        self.app.notify(f"Exported to {export_file.name} ✓", severity="information")
 
     def action_cancel(self):
         self.dismiss(False)

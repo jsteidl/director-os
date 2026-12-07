@@ -11,11 +11,25 @@ def _load_config() -> dict:
     return {}
 
 
+def _to_path(value: str) -> Path:
+    """Handle both POSIX and Windows-style absolute paths."""
+    if len(value) >= 3 and value[1] == ":":  # Windows drive letter e.g. C:/...
+        drive = value[0].lower()
+        rest = value[2:].replace("\\", "/")
+        return Path(f"/mnt/{drive}{rest}")
+    p = Path(value)
+    return p if p.is_absolute() else Path(__file__).parent.parent / p
+
+
 def _get_logs_path() -> Path:
     config = _load_config()
-    logs_path = config.get("logs_path", "logs")
-    p = Path(logs_path)
-    return p if p.is_absolute() else Path(__file__).parent.parent / p
+    return _to_path(config.get("logs_path", "logs"))
+
+
+def get_notes_path() -> Path | None:
+    config = _load_config()
+    notes_path = config.get("notes_path")
+    return _to_path(notes_path) if notes_path else None
 
 
 def get_layout() -> str:
